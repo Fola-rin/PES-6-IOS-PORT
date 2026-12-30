@@ -1,0 +1,60 @@
+{
+  "id": "pes-2009",
+  "displayName": "PES 2009 — Match",
+  "game": "PES 2009",
+  "platform": "PS2",
+  "region": "PAL",
+  "notes": "Defaults are conventional PES face-button mappings. Combos marked TODO must be confirmed in-game with a DualShock/PS4 pad before trusting them.",
+  "layout": {
+    "leftHalf": "floatingStick",
+    "rightHalf": "contextualFaceButtons",
+    "hideUnusedDualShockButtons": true,
+    "pauseControl": "corner"
+  },
+  "movement": {
+    "deadzone": 0.12,
+    "sprint": {
+      "button": "R1",
+      "onThreshold": 0.75,
+      "offThreshold": 0.65,
+      "doubleTapLock": true
+    }
+  },
+  "actions": {
+    "attack": {
+      "pass": { "button": "CROSS", "notes": "Default tap = X/Cross" },
+      "through": { "button": "TRIANGLE" },
+      "shoot": {
+        "holdButton": "SQUARE",
+        "releaseClearsHold": true,
+        "flickWindowMs": 80,
+        "chip": {
+          "gesture": "flickUp",
+          "combo": ["TODO_CONFIRM_IN_GAME"],
+          "status": "TODO"
+        },
+        "finesse": {
+          "gesture": "flickSideways",
+          "combo": ["TODO_CONFIRM_IN_GAME"],
+          "status": "TODO"
+        }
+      },
+      "crossOrLong": { "button": "CIRCLE" },
+      "loftedPassVariant": {
+        "gesture": "swipeOnPass",
+        "combo": ["TODO_OPTIONAL"],
+        "status": "TODO"
+      }
+    },
+    "defend": {
+      "press": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "tackleOrSlide": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "switchPlayer": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "keeperRush": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" }
+    }
+  },
+  "menuMode": {
+    "enabled": true,
+    "show": ["DPAD", "CROSS", "CIRCLE"]
+  }
+}
