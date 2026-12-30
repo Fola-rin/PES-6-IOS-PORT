@@ -1,0 +1,71 @@
+{
+  "id": "pes-2009-bal",
+  "displayName": "PES 2009 — Become a Legend",
+  "game": "PES 2009",
+  "mode": "Become a Legend",
+  "platform": "PS2",
+  "region": "PAL",
+  "notes": "Single-player control. Drop Switch Player; add Call for Pass. Default BaL camera is vertical — keep touch controls on edges / lower corners so the player and ball stay visible. Confirm Call for Pass on pad (likely R2) before clearing TODO.",
+  "inherits": "pes-2009",
+  "layout": {
+    "leftHalf": "floatingStick",
+    "rightHalf": "contextualFaceButtons",
+    "preferEdges": true,
+    "clearCenterPitch": true,
+    "hideUnusedDualShockButtons": true,
+    "pauseControl": "corner"
+  },
+  "movement": {
+    "deadzone": 0.12,
+    "sprint": {
+      "button": "R1",
+      "onThreshold": 0.75,
+      "offThreshold": 0.65,
+      "doubleTapLock": true
+    }
+  },
+  "actions": {
+    "attack": {
+      "pass": { "button": "CROSS" },
+      "through": { "button": "TRIANGLE" },
+      "shoot": {
+        "holdButton": "SQUARE",
+        "releaseClearsHold": true,
+        "flickWindowMs": 80,
+        "chip": {
+          "gesture": "flickUp",
+          "combo": ["TODO_CONFIRM_IN_GAME"],
+          "status": "TODO"
+        },
+        "finesse": {
+          "gesture": "flickSideways",
+          "combo": ["TODO_CONFIRM_IN_GAME"],
+          "status": "TODO"
+        }
+      },
+      "crossOrLong": { "button": "CIRCLE" },
+      "callForPass": {
+        "button": "R2",
+        "notes": "Likely R2 in PES 2009 BaL — TODO until verified with controller",
+        "status": "TODO"
+      }
+    },
+    "defend": {
+      "press": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "tackleOrSlide": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "keeperRush": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "switchPlayer": {
+        "enabled": false,
+        "notes": "BaL controls one player only — no Switch Player"
+      },
+      "callForPass": {
+        "button": "R2",
+        "status": "TODO"
+      }
+    }
+  },
+  "menuMode": {
+    "enabled": true,
+    "show": ["DPAD", "CROSS", "CIRCLE"]
+  }
+}
