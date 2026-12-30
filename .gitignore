@@ -1,0 +1,103 @@
+# --- Build outputs ---
+**/cmake-build-*/
+**/DerivedData/
+**/.build/
+*.o
+*.a
+*.dylib
+*.so
+
+# Play! source is fetched locally (not committed as a gitlink)
+/vendor/Play-/
+
+# Play! CMake out-of-tree builds (if someone vendors differently)
+vendor/Play-/build_cmake/
+vendor/Play-/build/
+
+# Xcode / IDE
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xcuserstate
+.idea/
+.vscode/
+*.swp
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Qt / moc leftovers
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+*.qmlc
+
+# Python / tooling
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- NEVER commit dumps / game media ---
+# Disc images
+*.iso
+*.ISO
+*.img
+*.IMG
+*.cue
+*.CUE
+*.mds
+*.mdf
+*.MDF
+*.nrg
+*.NRG
+*.chd
+*.CHD
+*.cso
+*.CSO
+*.isz
+*.ISZ
+
+# Common BIOS dump names (Play! does not need a BIOS; keep ignored anyway)
+**/SCPH*.BIN
+**/SCPH*.bin
+**/ps2bios*
+**/ps2_bios*
+**/BIOS.BIN
+**/bios.bin
+
+# Memory cards / save states / dumps
+*.ps2
+*.mcd
+*.mcs
+*.psu
+*.p2s
+*.state
+*.sstate*
+*.csav
+*.gcs
+*.dump
+*.DUMP
+*.memcard*
+
+# Local-only media (see local/README.md)
+local/iso/
+local/bios/
+local/dumps/
+local/saves/
+local/states/
+
+# Netlify leftover dir if tooling appears
+.netlify/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.mobileprovision
