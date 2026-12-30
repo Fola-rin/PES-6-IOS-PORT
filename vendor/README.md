@@ -5,7 +5,7 @@ Play! is **not** stored in this git repository (avoids a nested clone / submodul
 Fetch the pinned revision:
 
 ```bash
-./scripts/fetch-play.sh
+bash scripts/fetch-play.sh
 ```
 
 Pin: see `scripts/play-pin.txt`. Upstream: https://github.com/jpd002/Play-

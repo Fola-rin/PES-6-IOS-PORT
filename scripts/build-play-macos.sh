@@ -7,7 +7,7 @@ PLAY_SRC="$ROOT/vendor/Play-"
 BUILD_DIR="$PLAY_SRC/build_cmake/build/macos-ninja"
 
 if [[ ! -f "$PLAY_SRC/CMakeLists.txt" ]]; then
-  echo "error: Play! missing. Run: ./scripts/fetch-play.sh" >&2
+  echo "error: Play! missing. Run: bash scripts/fetch-play.sh" >&2
   exit 1
 fi
 

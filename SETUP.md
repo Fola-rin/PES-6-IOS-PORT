@@ -23,7 +23,7 @@ Notes from this machine:
 ```bash
 git clone https://github.com/Fola-rin/PES-6-IOS-PORT.git
 cd PES-6-IOS-PORT
-./scripts/fetch-play.sh
+bash scripts/fetch-play.sh
 ```
 
 Pinned Play! revision is in `scripts/play-pin.txt` (built against `fcca0c4a`).
@@ -31,13 +31,13 @@ Pinned Play! revision is in `scripts/play-pin.txt` (built against `fcca0c4a`).
 ## Build Play! (macOS Release)
 
 ```bash
-./scripts/fetch-play.sh          # once, or when the pin changes
-./scripts/build-play-macos.sh
+bash scripts/fetch-play.sh          # once, or when the pin changes
+bash scripts/build-play-macos.sh
 ```
 
 What the script does:
 
-1. Expects `vendor/Play-` from `./scripts/fetch-play.sh`
+1. Expects `vendor/Play-` from `bash scripts/fetch-play.sh`
 2. Configures Ninja Release under `vendor/Play-/build_cmake/build/macos-ninja`
 3. Sets `CMAKE_PREFIX_PATH` to Homebrew Qt (`qtbase`)
 4. Sets `CMAKE_OSX_DEPLOYMENT_TARGET=14.0` (Homebrew Qt is built for ≥14.4)

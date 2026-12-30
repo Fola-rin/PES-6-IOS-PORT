@@ -32,8 +32,8 @@ See [`SETUP.md`](SETUP.md).
 ```bash
 git clone https://github.com/Fola-rin/PES-6-IOS-PORT.git
 cd PES-6-IOS-PORT
-./scripts/fetch-play.sh
-./scripts/build-play-macos.sh
+bash scripts/fetch-play.sh
+bash scripts/build-play-macos.sh
 ```
 
 Place your own PES 2009 disc image under `local/iso/` (gitignored), then:
