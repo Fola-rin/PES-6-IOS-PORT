@@ -7,7 +7,17 @@ DEST="$ROOT/vendor/Play-"
 URL="https://github.com/jpd002/Play-.git"
 PIN="$(tr -d '[:space:]' < "$PIN_FILE")"
 
-if [[ ! -d "$DEST/.git" ]]; then
+if [[ -z "$PIN" ]]; then
+  echo "error: empty pin in $PIN_FILE" >&2
+  exit 1
+fi
+
+# .git may be a directory (normal clone) or a file (worktree / old submodule gitdir).
+if [[ ! -e "$DEST/.git" ]]; then
+  if [[ -e "$DEST" ]]; then
+    echo "error: $DEST exists but is not a git checkout; remove it and re-run" >&2
+    exit 1
+  fi
   git clone --recurse-submodules "$URL" "$DEST"
 fi
 cd "$DEST"
