@@ -8,7 +8,7 @@ class QLabel;
 class QMouseEvent;
 class QWidget;
 
-// Mac helpers: env/CLI bootstrap, hotkeys, pointer → virtual DualShock state.
+// Mac helpers: env/CLI bootstrap, hotkeys, floating stick → virtual DualShock state.
 namespace PesPadMacBridge
 {
 	void BootstrapFromEnvironment();
@@ -25,7 +25,20 @@ namespace PesPadMacBridge
 	bool HandleMousePress(QMouseEvent* event, qreal viewportWidth);
 	bool HandleMouseRelease(QMouseEvent* event);
 
+	// Stick deflection (-1..1) after deadzone; zero when inactive.
+	void CurrentStickNorm(float& outX, float& outY);
+	float CurrentStickMagnitude();
+	bool IsStickActive();
+	bool IsSprintHeld();
+	bool IsSprintLocked();
+	// "off" | "auto" | "lock"
+	const char* SprintStateName();
+
 	QString HudText();
 	// Immediate feedback: window title, status message, stderr (works when status bar is hidden).
 	void AnnounceMode(QWidget* host, QLabel* msgLabel = nullptr, QLabel* padLabel = nullptr);
+
+	// Optional status-bar stick chrome (48×48). Call once from MainWindow setup.
+	QLabel* EnsureStickVizLabel(QWidget* parent);
+	void RefreshStickViz(QLabel* stickLabel);
 }

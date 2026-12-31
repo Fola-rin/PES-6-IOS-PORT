@@ -105,16 +105,22 @@ Wiring lives in `vendor/Play-/Source/ui_qt/mainwindow.cpp` (creates `CPH_Generic
 ```bash
 PLAY=./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play
 
-# Use the binary path (shell stays busy until you quit). Expect terminal line:
-#   [PES] pad-inject:hardcoded …
-# and window title / bottom status label showing pad-inject:hardcoded
+# Hardcoded orbit proof
 PES_PAD_INJECT=hardcoded \
 "$PLAY" --pes-pad-inject hardcoded --disc "$HOME/Documents/PES2009EU.iso"
+
+# Floating stick + auto-sprint (mouse/trackpad)
+PES_PAD_INJECT=pointer \
+"$PLAY" --pes-pad-inject pointer --disc "$HOME/Documents/PES2009EU.iso"
 ```
+
+Use the **binary** path (shell stays busy until you quit). Expect `[PES] pad-inject:…` on stderr plus a status-bar HUD.
 
 Live toggle: **Ctrl+Shift+I** (or Options → Cycle PES Pad Inject). Bare **F9** is unreliable on MacBooks (Mission Control / needs Fn).
 
-Full notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer mapping: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
+**Pointer quick check:** left-half drag moves the player; drag out far enough and the HUD shows `sprint:auto` / `R1:1`; double-tap left half (or F7) for `sprint:lock`.
+
+Full notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer + sprint: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
 
 ## Config stubs
 
@@ -128,7 +134,7 @@ Chip / finesse / call-for-pass combos are explicitly marked `TODO` until confirm
 ## What is out of scope here
 
 - iOS build / sideload / JIT
-- Floating stick chrome (injection/pointer model only for now)
+- Contextual face-button chrome (Pass / Shoot / etc. — next)
 - ARMSX2
 - Downloading or committing any game media
 - App Store / analytics / distribution tooling
