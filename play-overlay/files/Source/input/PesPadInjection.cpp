@@ -255,12 +255,13 @@ std::string CPesPadInjection::DebugHud() const
 	};
 
 	return string_format(
-	    "pad-inject:%s LX:%02X LY:%02X RX:%02X RY:%02X ×%c ○%c □%c △%c →%c f:%llu",
+	    "pad-inject:%s LX:%02X LY:%02X RX:%02X RY:%02X R1:%c ×%c ○%c □%c △%c →%c f:%llu",
 	    ModeNameFor(m_mode),
 	    m_axisBytes[PS2::CControllerInfo::ANALOG_LEFT_X],
 	    m_axisBytes[PS2::CControllerInfo::ANALOG_LEFT_Y],
 	    m_axisBytes[PS2::CControllerInfo::ANALOG_RIGHT_X],
 	    m_axisBytes[PS2::CControllerInfo::ANALOG_RIGHT_Y],
+	    pressed(PS2::CControllerInfo::R1),
 	    pressed(PS2::CControllerInfo::CROSS),
 	    pressed(PS2::CControllerInfo::CIRCLE),
 	    pressed(PS2::CControllerInfo::SQUARE),

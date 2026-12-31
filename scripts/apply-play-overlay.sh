@@ -8,7 +8,7 @@ PLAY_SRC="$ROOT/vendor/Play-"
 OVERLAY="$ROOT/play-overlay/files"
 PIN_FILE="$ROOT/scripts/play-pin.txt"
 MARKER="$PLAY_SRC/.pes-pad-overlay-applied"
-OVERLAY_VERSION="pad-inject-ui-v2"
+OVERLAY_VERSION="floating-stick-v1"
 
 if [[ ! -f "$PLAY_SRC/CMakeLists.txt" ]]; then
   echo "error: Play! missing. Run: bash scripts/fetch-play.sh" >&2
@@ -84,11 +84,20 @@ python3 - <<'PY' "$PLAY_SRC/Source/ui_qt/mainwindow.h"
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
+changed = False
 if "m_padInjectLabel" not in text:
     needle = "\tQLabel* m_fpsLabel = nullptr;\n"
     if needle not in text:
         raise SystemExit("error: could not find m_fpsLabel in mainwindow.h")
-    text = text.replace(needle, needle + "\tQLabel* m_padInjectLabel = nullptr;\n", 1)
+    text = text.replace(needle, needle + "\tQLabel* m_padInjectLabel = nullptr;\n\tQLabel* m_padStickLabel = nullptr;\n", 1)
+    changed = True
+elif "m_padStickLabel" not in text:
+    needle = "\tQLabel* m_padInjectLabel = nullptr;\n"
+    if needle not in text:
+        raise SystemExit("error: m_padInjectLabel present but unexpected in mainwindow.h")
+    text = text.replace(needle, needle + "\tQLabel* m_padStickLabel = nullptr;\n", 1)
+    changed = True
+if changed:
     path.write_text(text)
     print("  patched: Source/ui_qt/mainwindow.h")
 else:
@@ -168,22 +177,25 @@ if "PesPadMacBridge::HandleKeyRelease" not in text:
         raise SystemExit("error: could not patch keyReleaseEvent")
     text = text.replace(old_release, new_release, 1)
 
-# Status bar: dedicated pad label + startup announce
+# Status bar: dedicated pad label + stick chrome + startup announce
 if "m_padInjectLabel = new QLabel" not in text:
     needle = "\tstatusBar()->addWidget(m_msgLabel, 1);\n\tstatusBar()->addWidget(m_fpsLabel);\n"
     insert = """\tstatusBar()->addWidget(m_msgLabel, 1);
+\tm_padStickLabel = PesPadMacBridge::EnsureStickVizLabel(this);
+\tstatusBar()->addWidget(m_padStickLabel);
 \tm_padInjectLabel = new QLabel(PesPadMacBridge::HudText());
 \tm_padInjectLabel->setAlignment(Qt::AlignLeft);
-\tm_padInjectLabel->setMinimumWidth(280);
+\tm_padInjectLabel->setMinimumWidth(520);
 \tstatusBar()->addWidget(m_padInjectLabel);
 \tstatusBar()->addWidget(m_fpsLabel);
 \tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\tPesPadMacBridge::RefreshStickViz(m_padStickLabel);
 """
     if needle not in text:
         raise SystemExit("error: could not find statusBar addWidget block")
     text = text.replace(needle, insert, 1)
 
-# updateStats: always refresh pad label (including off)
+# updateStats: always refresh pad label + stick chrome (including off)
 old_stats = """\tm_fpsLabel->setText(QString(\"%1%2 f/s, %3 dc/f\").arg(frames).arg(unlockedFps ? \" (U)\" : \"\").arg(dcpf));
 """
 # after restore from git there is no inject block yet
@@ -194,6 +206,7 @@ if "m_padInjectLabel->setText(PesPadMacBridge::HudText())" not in text:
 \t{
 \t\tm_padInjectLabel->setText(PesPadMacBridge::HudText());
 \t}
+\tPesPadMacBridge::RefreshStickViz(m_padStickLabel);
 \tif(m_msgLabel && CPesPadInjection::GetInstance().IsActive())
 \t{
 \t\tm_msgLabel->setText(PesPadMacBridge::HudText());

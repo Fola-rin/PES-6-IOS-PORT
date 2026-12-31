@@ -22,6 +22,8 @@ if ! nm "$PLAY" 2>/dev/null | grep 'CPesPadInjection' >/dev/null; then
 fi
 
 echo "OK: --pes-pad-inject present; CPesPadInjection linked."
-echo "Verify:"
+echo "Verify hardcoded:"
 echo "  PES_PAD_INJECT=hardcoded \"$PLAY\" --pes-pad-inject hardcoded --disc \"\$HOME/Documents/PES2009EU.iso\""
-echo "Expect: terminal '[PES] pad-inject:hardcoded …', title/status label; Ctrl+Shift+I toggles."
+echo "Verify floating stick + sprint:"
+echo "  PES_PAD_INJECT=pointer \"$PLAY\" --pes-pad-inject pointer --disc \"\$HOME/Documents/PES2009EU.iso\""
+echo "Expect: '[PES] pad-inject:…' on stderr; HUD stick/R1/sprint; Ctrl+Shift+I cycles modes."

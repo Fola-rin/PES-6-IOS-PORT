@@ -86,13 +86,25 @@ When you toggle, status bar unhides briefly, title updates, and terminal prints 
 | Mode | Behavior |
 |------|----------|
 | `hardcoded` | Left stick orbits; slow `DPAD_RIGHT` / `CROSS` pulses for menu smoke |
-| `pointer` | Left-half drag = left stick; right-half click = CROSS; right-click = CIRCLE; middle = SQUARE |
+| `pointer` | Floating left stick on left-half press/drag; auto-sprint R1 with hysteresis; right-half click = CROSS; right-click = CIRCLE; middle = SQUARE |
 | `off` | Stock Play! bindings / HID only |
+
+### Pointer floating stick + sprint
+
+See [`touch-pointer-design.md`](touch-pointer-design.md) for the full map. Short version:
+
+1. `PES_PAD_INJECT=pointer` (or cycle to `pointer` with **Ctrl+Shift+I**)
+2. Press+drag on the **left half** of the game view — stick origin appears at the press point
+3. Drag farther → higher left-stick deflection (deadzone ~0.12; full deflection ~96px)
+4. Past ~75% magnitude → **R1** auto-holds; drops below ~65% → R1 releases (hysteresis)
+5. Double-tap left half (or **F7**) → sprint **lock**; double-tap / F7 again to unlock
+6. HUD shows `stick:… R1:… sprint:off|auto|lock` plus a small stick widget in the status bar
 
 ### Extra keys (while injection active)
 
 | Key | Action |
 |-----|--------|
+| F7 | Toggle sprint lock (pointer mode) |
 | F10 | CROSS |
 | F11 | CIRCLE |
 | F8 | START |
@@ -101,6 +113,8 @@ When you toggle, status bar unhides briefly, title updates, and terminal prints 
 ### Debug HUD
 
 - Dedicated status-bar label (always shows current mode, including `off`)
+- Pointer mode appends stick magnitude, R1, sprint state, and deadzone/thresholds
+- Small stick chrome widget (green = auto sprint, amber = lock)
 - Left status message + window title updated on toggle / boot
 - `f:` advances once the VM is running emulated frames (proves once-per-frame apply)
 
