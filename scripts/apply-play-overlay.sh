@@ -8,7 +8,7 @@ PLAY_SRC="$ROOT/vendor/Play-"
 OVERLAY="$ROOT/play-overlay/files"
 PIN_FILE="$ROOT/scripts/play-pin.txt"
 MARKER="$PLAY_SRC/.pes-pad-overlay-applied"
-OVERLAY_VERSION="contextual-actions-v1"
+OVERLAY_VERSION="ios-touch-sideload-v1"
 
 if [[ ! -f "$PLAY_SRC/CMakeLists.txt" ]]; then
   echo "error: Play! missing. Run: bash scripts/fetch-play.sh" >&2
@@ -28,10 +28,14 @@ echo "Applying PES Play! overlay ($OVERLAY_VERSION) → $PLAY_SRC"
   cd "$PLAY_SRC"
   git checkout --quiet -- \
     Source/CMakeLists.txt \
+    Source/PH_Generic.cpp \
     Source/ui_qt/CMakeLists.txt \
     Source/ui_qt/mainwindow.cpp \
     Source/ui_qt/mainwindow.h \
     Source/ui_qt/main.cpp \
+    Source/ui_ios/CMakeLists.txt \
+    Source/ui_ios/EmulatorViewController.mm \
+    Source/ui_ios/AppDelegate.mm \
     Source/input/PH_GenericInput.cpp \
     2>/dev/null || true
 )
@@ -47,9 +51,15 @@ copy_file() {
 
 copy_file "Source/input/PesPadInjection.h"
 copy_file "Source/input/PesPadInjection.cpp"
+copy_file "Source/input/PesPadTouchModel.h"
+copy_file "Source/input/PesPadTouchModel.cpp"
 copy_file "Source/input/PH_GenericInput.cpp"
+copy_file "Source/PH_Generic.cpp"
 copy_file "Source/ui_qt/PesPadMacBridge.h"
 copy_file "Source/ui_qt/PesPadMacBridge.cpp"
+copy_file "Source/ui_ios/PesPadIOSBridge.h"
+copy_file "Source/ui_ios/PesPadIOSBridge.mm"
+copy_file "Source/ui_ios/PesPad.entitlements"
 
 # --- CMake: core input ---
 python3 - <<'PY' "$PLAY_SRC/Source/CMakeLists.txt"
@@ -57,11 +67,17 @@ import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 needle = "\tinput/PH_GenericInput.h\n"
-insert = needle + "\tinput/PesPadInjection.cpp\n\tinput/PesPadInjection.h\n"
+insert = needle + "\tinput/PesPadInjection.cpp\n\tinput/PesPadInjection.h\n\tinput/PesPadTouchModel.cpp\n\tinput/PesPadTouchModel.h\n"
 if "PesPadInjection.cpp" not in text:
     if needle not in text:
         raise SystemExit("error: could not find PH_GenericInput.h in Source/CMakeLists.txt")
-    path.write_text(text.replace(needle, insert, 1))
+    text = text.replace(needle, insert, 1)
+elif "PesPadTouchModel.cpp" not in text:
+    needle2 = "\tinput/PesPadInjection.h\n"
+    if needle2 not in text:
+        raise SystemExit("error: PesPadInjection present but unexpected in Source/CMakeLists.txt")
+    text = text.replace(needle2, needle2 + "\tinput/PesPadTouchModel.cpp\n\tinput/PesPadTouchModel.h\n", 1)
+path.write_text(text)
 print("  patched: Source/CMakeLists.txt")
 PY
 
@@ -455,6 +471,120 @@ elif 'ApplyCliProfile' not in text:
 
 path.write_text(text)
 print("  patched: Source/ui_qt/main.cpp")
+PY
+
+# --- CMake: ui_ios ---
+python3 - <<'PY' "$PLAY_SRC/Source/ui_ios/CMakeLists.txt"
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+changed = False
+if "PesPadIOSBridge.mm" not in text:
+    needle = "\tVirtualPadView.mm\n"
+    if needle not in text:
+        raise SystemExit("error: could not find VirtualPadView.mm in ui_ios/CMakeLists.txt")
+    text = text.replace(needle, needle + "\tPesPadIOSBridge.mm\n", 1)
+    changed = True
+if "PesPadIOSBridge.h" not in text:
+    needle = "\tVirtualPadView.h\n"
+    if needle not in text:
+        raise SystemExit("error: could not find VirtualPadView.h in ui_ios/CMakeLists.txt")
+    text = text.replace(needle, needle + "\tPesPadIOSBridge.h\n", 1)
+    changed = True
+if changed:
+    path.write_text(text)
+    print("  patched: Source/ui_ios/CMakeLists.txt")
+else:
+    print("  skip: Source/ui_ios/CMakeLists.txt")
+PY
+
+# --- AppDelegate: bootstrap PES inject ---
+python3 - <<'PY' "$PLAY_SRC/Source/ui_ios/AppDelegate.mm"
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+if '#import "PesPadIOSBridge.h"' not in text:
+    text = text.replace('#import "AppDelegate.h"\n', '#import "AppDelegate.h"\n#import "PesPadIOSBridge.h"\n', 1)
+if "[PesPadIOSBridge bootstrap]" not in text:
+    needle = "\t[EmulatorViewController registerPreferences];\n"
+    if needle not in text:
+        raise SystemExit("error: could not find registerPreferences in AppDelegate.mm")
+    text = text.replace(needle, needle + "\t[PesPadIOSBridge bootstrap];\n", 1)
+path.write_text(text)
+print("  patched: Source/ui_ios/AppDelegate.mm")
+PY
+
+# --- EmulatorViewController: PES touch overlay, hide stock pad when inject active ---
+python3 - <<'PY' "$PLAY_SRC/Source/ui_ios/EmulatorViewController.mm"
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+
+if '#import "PesPadIOSBridge.h"' not in text:
+    text = text.replace('#import "EmulatorViewController.h"\n', '#import "EmulatorViewController.h"\n#import "PesPadIOSBridge.h"\n', 1)
+
+# Keep a property for the PES overlay via associated runtime would be heavy;
+# store as ivar on the class extension if missing — use objc associated object via static.
+if "pesPadOverlay" not in text:
+    old = "@interface EmulatorViewController () <SaveStateDelegate>\n@property(nonatomic, strong) SaveStateViewController* saveStateViewController;\n@end\n"
+    new = "@interface EmulatorViewController () <SaveStateDelegate>\n@property(nonatomic, strong) SaveStateViewController* saveStateViewController;\n@property(nonatomic, strong) PesPadTouchOverlayView* pesPadOverlay;\n@end\n"
+    if old not in text:
+        raise SystemExit("error: could not find EmulatorViewController class extension")
+    text = text.replace(old, new, 1)
+
+# After CreatePadHandler, ensure inject mode + overlay refresh path
+if "[PesPadIOSBridge bootstrap]" not in text:
+    needle = "\tg_virtualMachine->CreatePadHandler(CPH_Generic::GetFactoryFunction());\n"
+    if needle not in text:
+        raise SystemExit("error: could not find CreatePadHandler in EmulatorViewController.mm")
+    text = text.replace(
+        needle,
+        needle + "\n\t[PesPadIOSBridge bootstrap];\n",
+        1,
+    )
+
+# updateOnScreenWidgets: prefer PES overlay over stock DualShock virtual pad
+old_vp = """\tif(CAppConfig::GetInstance().GetPreferenceBoolean(PREFERENCE_UI_SHOWVIRTUALPAD) &&
+\t   !(self.gController && CAppConfig::GetInstance().GetPreferenceBoolean(PREFERENCE_UI_HIDEVIRTUALPAD_CONTROLLER_CONNECTED)))
+\t{
+\t\tauto padHandler = static_cast<CPH_Generic*>(g_virtualMachine->GetPadHandler());
+\t\tself.virtualPadView = [[VirtualPadView alloc] initWithFrame:screenBounds padHandler:padHandler];
+\t\t[self.view addSubview:self.virtualPadView];
+\t\t[self.view sendSubviewToBack:self.virtualPadView];
+\t\tint prefTransparency = CAppConfig::GetInstance().GetPreferenceInteger(PREFERENCE_UI_VIRTUALPADOPACITY);
+\t\tself.virtualPadView.alpha = CGFloat(prefTransparency / 100.0);
+\t}
+"""
+new_vp = """\tif(self.pesPadOverlay)
+\t{
+\t\t[self.pesPadOverlay removeFromSuperview];
+\t\tself.pesPadOverlay = nil;
+\t}
+
+\tif([PesPadIOSBridge isActive])
+\t{
+\t\t// Dream League–style touch layer; suppress stock DualShock chrome.
+\t\tself.pesPadOverlay = [PesPadIOSBridge attachOverlayToView:self.view];
+\t\tself.pesPadOverlay.frame = screenBounds;
+\t}
+\telse if(CAppConfig::GetInstance().GetPreferenceBoolean(PREFERENCE_UI_SHOWVIRTUALPAD) &&
+\t        !(self.gController && CAppConfig::GetInstance().GetPreferenceBoolean(PREFERENCE_UI_HIDEVIRTUALPAD_CONTROLLER_CONNECTED)))
+\t{
+\t\tauto padHandler = static_cast<CPH_Generic*>(g_virtualMachine->GetPadHandler());
+\t\tself.virtualPadView = [[VirtualPadView alloc] initWithFrame:screenBounds padHandler:padHandler];
+\t\t[self.view addSubview:self.virtualPadView];
+\t\t[self.view sendSubviewToBack:self.virtualPadView];
+\t\tint prefTransparency = CAppConfig::GetInstance().GetPreferenceInteger(PREFERENCE_UI_VIRTUALPADOPACITY);
+\t\tself.virtualPadView.alpha = CGFloat(prefTransparency / 100.0);
+\t}
+"""
+if "pesPadOverlay = [PesPadIOSBridge attachOverlayToView" not in text:
+    if old_vp not in text:
+        raise SystemExit("error: could not patch virtual pad block in updateOnScreenWidgets")
+    text = text.replace(old_vp, new_vp, 1)
+
+path.write_text(text)
+print("  patched: Source/ui_ios/EmulatorViewController.mm")
 PY
 
 echo "$OVERLAY_VERSION @ $PIN" > "$MARKER"
