@@ -8,7 +8,7 @@ PLAY_SRC="$ROOT/vendor/Play-"
 OVERLAY="$ROOT/play-overlay/files"
 PIN_FILE="$ROOT/scripts/play-pin.txt"
 MARKER="$PLAY_SRC/.pes-pad-overlay-applied"
-OVERLAY_VERSION="floating-stick-v1"
+OVERLAY_VERSION="contextual-actions-v1"
 
 if [[ ! -f "$PLAY_SRC/CMakeLists.txt" ]]; then
   echo "error: Play! missing. Run: bash scripts/fetch-play.sh" >&2
@@ -89,14 +89,25 @@ if "m_padInjectLabel" not in text:
     needle = "\tQLabel* m_fpsLabel = nullptr;\n"
     if needle not in text:
         raise SystemExit("error: could not find m_fpsLabel in mainwindow.h")
-    text = text.replace(needle, needle + "\tQLabel* m_padInjectLabel = nullptr;\n\tQLabel* m_padStickLabel = nullptr;\n", 1)
+    text = text.replace(
+        needle,
+        needle + "\tQLabel* m_padInjectLabel = nullptr;\n\tQLabel* m_padStickLabel = nullptr;\n\tQLabel* m_padActionLabel = nullptr;\n",
+        1,
+    )
     changed = True
-elif "m_padStickLabel" not in text:
-    needle = "\tQLabel* m_padInjectLabel = nullptr;\n"
-    if needle not in text:
-        raise SystemExit("error: m_padInjectLabel present but unexpected in mainwindow.h")
-    text = text.replace(needle, needle + "\tQLabel* m_padStickLabel = nullptr;\n", 1)
-    changed = True
+else:
+    if "m_padStickLabel" not in text:
+        needle = "\tQLabel* m_padInjectLabel = nullptr;\n"
+        if needle not in text:
+            raise SystemExit("error: m_padInjectLabel present but unexpected in mainwindow.h")
+        text = text.replace(needle, needle + "\tQLabel* m_padStickLabel = nullptr;\n", 1)
+        changed = True
+    if "m_padActionLabel" not in text:
+        needle = "\tQLabel* m_padStickLabel = nullptr;\n"
+        if needle not in text:
+            raise SystemExit("error: m_padStickLabel missing when adding m_padActionLabel")
+        text = text.replace(needle, needle + "\tQLabel* m_padActionLabel = nullptr;\n", 1)
+        changed = True
 if changed:
     path.write_text(text)
     print("  patched: Source/ui_qt/mainwindow.h")
@@ -130,16 +141,67 @@ if "pesPadCycleAction" not in text:
 \t\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
 \t\t});
 \t\taddAction(pesPadCycleAction);
+\t\tauto* pesPadProfileAction = new QAction(tr("Cycle PES Pad Profile"), this);
+\t\tpesPadProfileAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P));
+\t\tpesPadProfileAction->setShortcutContext(Qt::ApplicationShortcut);
+\t\tconnect(pesPadProfileAction, &QAction::triggered, this, [this]() {
+\t\t\tPesPadMacBridge::CycleProfile();
+\t\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\t\t});
+\t\taddAction(pesPadProfileAction);
+\t\tauto* pesPadContextAction = new QAction(tr("Cycle PES Pad Context"), this);
+\t\tpesPadContextAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A));
+\t\tpesPadContextAction->setShortcutContext(Qt::ApplicationShortcut);
+\t\tconnect(pesPadContextAction, &QAction::triggered, this, [this]() {
+\t\t\tPesPadMacBridge::CycleActionContext();
+\t\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\t\t});
+\t\taddAction(pesPadContextAction);
 \t\tif(ui->menuEdit)
 \t\t{
 \t\t\tui->menuEdit->addSeparator();
 \t\t\tui->menuEdit->addAction(pesPadCycleAction);
+\t\t\tui->menuEdit->addAction(pesPadProfileAction);
+\t\t\tui->menuEdit->addAction(pesPadContextAction);
 \t\t}
 \t}
 """
     if anchor not in text:
         raise SystemExit("error: could not find fullscreen actions block")
     text = text.replace(anchor, insert, 1)
+elif "pesPadProfileAction" not in text:
+    needle = "\t\taddAction(pesPadCycleAction);\n"
+    insert = """\t\taddAction(pesPadCycleAction);
+\t\tauto* pesPadProfileAction = new QAction(tr("Cycle PES Pad Profile"), this);
+\t\tpesPadProfileAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P));
+\t\tpesPadProfileAction->setShortcutContext(Qt::ApplicationShortcut);
+\t\tconnect(pesPadProfileAction, &QAction::triggered, this, [this]() {
+\t\t\tPesPadMacBridge::CycleProfile();
+\t\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\t\t});
+\t\taddAction(pesPadProfileAction);
+\t\tauto* pesPadContextAction = new QAction(tr("Cycle PES Pad Context"), this);
+\t\tpesPadContextAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A));
+\t\tpesPadContextAction->setShortcutContext(Qt::ApplicationShortcut);
+\t\tconnect(pesPadContextAction, &QAction::triggered, this, [this]() {
+\t\t\tPesPadMacBridge::CycleActionContext();
+\t\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\t\t});
+\t\taddAction(pesPadContextAction);
+"""
+    if needle not in text:
+        raise SystemExit("error: could not upgrade pes pad profile/context actions")
+    text = text.replace(needle, insert, 1)
+    if "ui->menuEdit->addAction(pesPadProfileAction)" not in text:
+        menu_needle = "\t\t\tui->menuEdit->addAction(pesPadCycleAction);\n"
+        if menu_needle in text:
+            text = text.replace(
+                menu_needle,
+                menu_needle
+                + "\t\t\tui->menuEdit->addAction(pesPadProfileAction);\n"
+                + "\t\t\tui->menuEdit->addAction(pesPadContextAction);\n",
+                1,
+            )
 
 # key handlers
 old_press = """void MainWindow::keyPressEvent(QKeyEvent* event)
@@ -177,22 +239,31 @@ if "PesPadMacBridge::HandleKeyRelease" not in text:
         raise SystemExit("error: could not patch keyReleaseEvent")
     text = text.replace(old_release, new_release, 1)
 
-# Status bar: dedicated pad label + stick chrome + startup announce
+# Status bar: dedicated pad label + stick/action chrome + startup announce
 if "m_padInjectLabel = new QLabel" not in text:
     needle = "\tstatusBar()->addWidget(m_msgLabel, 1);\n\tstatusBar()->addWidget(m_fpsLabel);\n"
     insert = """\tstatusBar()->addWidget(m_msgLabel, 1);
 \tm_padStickLabel = PesPadMacBridge::EnsureStickVizLabel(this);
 \tstatusBar()->addWidget(m_padStickLabel);
+\tm_padActionLabel = PesPadMacBridge::EnsureActionVizLabel(this);
+\tstatusBar()->addWidget(m_padActionLabel);
 \tm_padInjectLabel = new QLabel(PesPadMacBridge::HudText());
 \tm_padInjectLabel->setAlignment(Qt::AlignLeft);
-\tm_padInjectLabel->setMinimumWidth(520);
+\tm_padInjectLabel->setMinimumWidth(560);
 \tstatusBar()->addWidget(m_padInjectLabel);
 \tstatusBar()->addWidget(m_fpsLabel);
 \tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
 \tPesPadMacBridge::RefreshStickViz(m_padStickLabel);
+\tPesPadMacBridge::RefreshActionViz(m_padActionLabel);
 """
     if needle not in text:
         raise SystemExit("error: could not find statusBar addWidget block")
+    text = text.replace(needle, insert, 1)
+elif "EnsureActionVizLabel" not in text:
+    needle = "\tm_padStickLabel = PesPadMacBridge::EnsureStickVizLabel(this);\n\tstatusBar()->addWidget(m_padStickLabel);\n"
+    insert = needle + "\tm_padActionLabel = PesPadMacBridge::EnsureActionVizLabel(this);\n\tstatusBar()->addWidget(m_padActionLabel);\n"
+    if needle not in text:
+        raise SystemExit("error: could not insert action viz label")
     text = text.replace(needle, insert, 1)
 
 # updateStats: always refresh pad label + stick chrome (including off)
@@ -207,12 +278,17 @@ if "m_padInjectLabel->setText(PesPadMacBridge::HudText())" not in text:
 \t\tm_padInjectLabel->setText(PesPadMacBridge::HudText());
 \t}
 \tPesPadMacBridge::RefreshStickViz(m_padStickLabel);
+\tPesPadMacBridge::RefreshActionViz(m_padActionLabel);
 \tif(m_msgLabel && CPesPadInjection::GetInstance().IsActive())
 \t{
 \t\tm_msgLabel->setText(PesPadMacBridge::HudText());
 \t}
 """
     text = text.replace(old_stats, insert, 1)
+elif "RefreshActionViz(m_padActionLabel)" not in text:
+    needle = "\tPesPadMacBridge::RefreshStickViz(m_padStickLabel);\n"
+    if needle in text:
+        text = text.replace(needle, needle + "\tPesPadMacBridge::RefreshActionViz(m_padActionLabel);\n", 1)
 
 # Pointer mode: skip fullscreen double-click
 if "Mode::Pointer" not in text:
@@ -258,7 +334,8 @@ if "PesPadMacBridge::HandleMousePress" not in text:
     new = """void MainWindow::outputWindow_mousePressEvent(QMouseEvent* ev)
 {
 \tqreal padViewportWidth = m_outputwindow ? m_outputwindow->width() : 0;
-\tif(PesPadMacBridge::HandleMousePress(ev, padViewportWidth))
+\tqreal padViewportHeight = m_outputwindow ? m_outputwindow->height() : 0;
+\tif(PesPadMacBridge::HandleMousePress(ev, padViewportWidth, padViewportHeight))
 \t{
 \t\treturn;
 \t}
@@ -266,6 +343,17 @@ if "PesPadMacBridge::HandleMousePress" not in text:
 """
     if old not in text:
         raise SystemExit("error: could not patch mousePressEvent")
+    text = text.replace(old, new, 1)
+elif "padViewportHeight" not in text:
+    old = """\tqreal padViewportWidth = m_outputwindow ? m_outputwindow->width() : 0;
+\tif(PesPadMacBridge::HandleMousePress(ev, padViewportWidth))
+"""
+    new = """\tqreal padViewportWidth = m_outputwindow ? m_outputwindow->width() : 0;
+\tqreal padViewportHeight = m_outputwindow ? m_outputwindow->height() : 0;
+\tif(PesPadMacBridge::HandleMousePress(ev, padViewportWidth, padViewportHeight))
+"""
+    if old not in text:
+        raise SystemExit("error: could not upgrade mousePressEvent height arg")
     text = text.replace(old, new, 1)
 
 if "PesPadMacBridge::HandleMouseRelease" not in text:
@@ -319,9 +407,15 @@ if '#include "PesPadMacBridge.h"' not in text:
 
 if 'pes-pad-inject' not in text:
     anchor = '\tQCommandLineOption disc_image_option("disc", "Boot any supported disc image", "disc_image");\n\tparser.addOption(disc_image_option);\n'
-    insert = anchor + '\n\tQCommandLineOption pes_pad_inject_option("pes-pad-inject", "PES virtual pad: off|hardcoded|pointer", "mode");\n\tparser.addOption(pes_pad_inject_option);\n'
+    insert = anchor + '\n\tQCommandLineOption pes_pad_inject_option("pes-pad-inject", "PES virtual pad: off|hardcoded|pointer", "mode");\n\tparser.addOption(pes_pad_inject_option);\n\n\tQCommandLineOption pes_pad_profile_option("pes-pad-profile", "PES touch profile: match|bal", "profile");\n\tparser.addOption(pes_pad_profile_option);\n'
     if anchor not in text:
         raise SystemExit("error: could not find disc option in main.cpp")
+    text = text.replace(anchor, insert, 1)
+elif 'pes-pad-profile' not in text:
+    anchor = '\tQCommandLineOption pes_pad_inject_option("pes-pad-inject", "PES virtual pad: off|hardcoded|pointer", "mode");\n\tparser.addOption(pes_pad_inject_option);\n'
+    insert = anchor + '\n\tQCommandLineOption pes_pad_profile_option("pes-pad-profile", "PES touch profile: match|bal", "profile");\n\tparser.addOption(pes_pad_profile_option);\n'
+    if anchor not in text:
+        raise SystemExit("error: could not insert pes-pad-profile option")
     text = text.replace(anchor, insert, 1)
 
 if 'PesPadMacBridge::BootstrapFromEnvironment' not in text:
@@ -332,11 +426,31 @@ if 'PesPadMacBridge::BootstrapFromEnvironment' not in text:
         '\tif(parser.isSet(pes_pad_inject_option))\n'
         '\t{\n'
         '\t\tPesPadMacBridge::ApplyCliMode(parser.value(pes_pad_inject_option));\n'
+        '\t}\n'
+        '\tif(parser.isSet(pes_pad_profile_option))\n'
+        '\t{\n'
+        '\t\tPesPadMacBridge::ApplyCliProfile(parser.value(pes_pad_profile_option));\n'
         '\t}\n\n'
         '\tMainWindow w;\n'
     )
     if anchor not in text:
         raise SystemExit("error: could not find parser.process in main.cpp")
+    text = text.replace(anchor, insert, 1)
+elif 'ApplyCliProfile' not in text:
+    anchor = (
+        '\tif(parser.isSet(pes_pad_inject_option))\n'
+        '\t{\n'
+        '\t\tPesPadMacBridge::ApplyCliMode(parser.value(pes_pad_inject_option));\n'
+        '\t}\n'
+    )
+    insert = anchor + (
+        '\tif(parser.isSet(pes_pad_profile_option))\n'
+        '\t{\n'
+        '\t\tPesPadMacBridge::ApplyCliProfile(parser.value(pes_pad_profile_option));\n'
+        '\t}\n'
+    )
+    if anchor not in text:
+        raise SystemExit("error: could not insert ApplyCliProfile bootstrap")
     text = text.replace(anchor, insert, 1)
 
 path.write_text(text)
