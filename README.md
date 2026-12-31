@@ -13,11 +13,12 @@ ARMSX2 is **not** in scope unless a BIOS becomes available later.
 | Path | Purpose |
 |------|---------|
 | `vendor/Play-` | Upstream Play! checkout (local only; fetch via script) |
+| `play-overlay/` | PES pad-injection sources applied onto Play! at build time |
 | `configs/` | Touch-control profile stubs (`pes-2009`, `pes-2009-bal`) |
-| `docs/` | Pad-input notes for Phase 2, pointer/touch design notes |
-| `scripts/build-play-macos.sh` | macOS Release build helper |
+| `docs/` | Pad-input + pointer/touch design notes |
+| `scripts/build-play-macos.sh` | macOS Release build helper (applies overlay) |
 | `local/` | **Your** ISO / saves only — never committed |
-| `SETUP.md` | Mac build, local ISO placement, controller notes |
+| `SETUP.md` | Mac build, local ISO placement, controller / injection notes |
 
 ## Hard rules
 

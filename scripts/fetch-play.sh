@@ -25,3 +25,4 @@ git fetch origin
 git checkout --detach "$PIN"
 git submodule update --init --recursive
 echo "Play! ready at $DEST @ $(git rev-parse --short HEAD)"
+echo "Note: pad overlay is applied by scripts/build-play-macos.sh (or scripts/apply-play-overlay.sh)."

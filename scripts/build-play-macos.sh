@@ -11,6 +11,9 @@ if [[ ! -f "$PLAY_SRC/CMakeLists.txt" ]]; then
   exit 1
 fi
 
+# Pad-injection overlay (virtual DualShock 2) — idempotent.
+bash "$ROOT/scripts/apply-play-overlay.sh"
+
 # Prefer arm64 Homebrew (Apple Silicon). Fall back to PATH cmake/ninja.
 if [[ -x /opt/homebrew/bin/brew ]]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"

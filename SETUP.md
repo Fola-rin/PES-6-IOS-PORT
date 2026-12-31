@@ -1,4 +1,4 @@
-# SETUP — macOS (Phase 1)
+# SETUP — macOS
 
 Private hobby setup. No asset download links. You supply your own PES 2009 disc image.
 
@@ -38,10 +38,11 @@ bash scripts/build-play-macos.sh
 What the script does:
 
 1. Expects `vendor/Play-` from `bash scripts/fetch-play.sh`
-2. Configures Ninja Release under `vendor/Play-/build_cmake/build/macos-ninja`
-3. Sets `CMAKE_PREFIX_PATH` to Homebrew Qt (`qtbase`)
-4. Sets `CMAKE_OSX_DEPLOYMENT_TARGET=14.0` (Homebrew Qt is built for ≥14.4)
-5. Passes `-DCMAKE_EXE_LINKER_FLAGS="-framework QuartzCore"` — required because upstream only links QuartzCore when Vulkan is enabled, but `LayerFromView.mm` always references `CAMetalLayer`
+2. Applies the PES pad-injection overlay (`bash scripts/apply-play-overlay.sh`)
+3. Configures Ninja Release under `vendor/Play-/build_cmake/build/macos-ninja`
+4. Sets `CMAKE_PREFIX_PATH` to Homebrew Qt (`qtbase`)
+5. Sets `CMAKE_OSX_DEPLOYMENT_TARGET=14.0` (Homebrew Qt is built for ≥14.4)
+6. Passes `-DCMAKE_EXE_LINKER_FLAGS="-framework QuartzCore"` — required because upstream only links QuartzCore when Vulkan is enabled, but `LayerFromView.mm` always references `CAMetalLayer`
 
 Output binary:
 
@@ -86,23 +87,32 @@ Or open `Play.app` and add the image through the UI.
 
 Play! does **not** use an external PS2 BIOS. Do not add BIOS files to the repo; `local/bios/` is reserved/ignored only for hygiene.
 
-## Controllers (Phase 1 combo discovery)
+## Controllers
 
 On macOS, Play! registers:
 
 - `CInputProviderMacOsHid` — IOKit HID (DualShock 3/4, DualSense report paths)
 - `CInputProviderQtKey` — keyboard
 - `CInputProviderQtMouse` — mouse buttons
+- `CPesPadInjection` — PES overlay virtual DualShock 2 (optional; see below)
 
 Wiring lives in `vendor/Play-/Source/ui_qt/mainwindow.cpp` (creates `CPH_GenericInput`, loads pad profile, registers providers).
 
-**Recommended for Phase 1:** connect a **PS4 DualShock** over USB or Bluetooth, open **Controller Manager** in Play!, and map / verify buttons while in a match. Record real PES 2009 combos; leave unconfirmed ones as `TODO` in `configs/`.
+**Physical pad:** connect a **PS4 DualShock** over USB or Bluetooth, open **Controller Manager**, map / verify while in a match. Record PES 2009 combos; leave unconfirmed ones as `TODO` in `configs/`.
 
-See [`docs/pad-input-macos.md`](docs/pad-input-macos.md) for the injection points Phase 2 will use.
+### Virtual pad injection (no DualShock)
 
-## Touch simulation with mouse / trackpad (design only)
+```bash
+# Hardcoded orbit + menu pulses (status bar shows pad-inject HUD)
+PES_PAD_INJECT=hardcoded \
+./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play \
+  --disc "$PWD/local/iso/pes-2009.iso"
 
-Phase 2+ will drive a shared touch-input model. On Mac, mouse/trackpad events can feed the same model so floating-stick / flick logic is testable before iOS. Notes: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
+# Or CLI / live toggle
+Play --pes-pad-inject pointer   # left-half drag = stick; F9 cycles modes
+```
+
+Full enable/verify notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer mapping: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
 
 ## Config stubs
 
@@ -115,15 +125,15 @@ Chip / finesse / call-for-pass combos are explicitly marked `TODO` until confirm
 
 ## What is out of scope here
 
-- iOS build / sideload / JIT (Phase 6)
+- iOS build / sideload / JIT
+- Floating stick chrome (injection/pointer model only for now)
 - ARMSX2
 - Downloading or committing any game media
 - App Store / analytics / distribution tooling
 
-## Next step when the ISO arrives
+## When the ISO is on this Mac
 
 1. Put the image in `local/iso/`
 2. Launch with `--disc` as above
-3. Confirm boot + PS4 pad in a match
+3. Confirm boot; with `PES_PAD_INJECT=hardcoded` or `pointer`, confirm player/menu input without a DualShock
 4. Fill TODO combos in `configs/`
-5. Start Phase 2 pad injection using `docs/pad-input-macos.md`
