@@ -103,16 +103,18 @@ Wiring lives in `vendor/Play-/Source/ui_qt/mainwindow.cpp` (creates `CPH_Generic
 ### Virtual pad injection (no DualShock)
 
 ```bash
-# Hardcoded orbit + menu pulses (status bar shows pad-inject HUD)
-PES_PAD_INJECT=hardcoded \
-./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play \
-  --disc "$PWD/local/iso/pes-2009.iso"
+PLAY=./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play
 
-# Or CLI / live toggle
-Play --pes-pad-inject pointer   # left-half drag = stick; F9 cycles modes
+# Use the binary path (shell stays busy until you quit). Expect terminal line:
+#   [PES] pad-inject:hardcoded …
+# and window title / bottom status label showing pad-inject:hardcoded
+PES_PAD_INJECT=hardcoded \
+"$PLAY" --pes-pad-inject hardcoded --disc "$HOME/Documents/PES2009EU.iso"
 ```
 
-Full enable/verify notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer mapping: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
+Live toggle: **Ctrl+Shift+I** (or Options → Cycle PES Pad Inject). Bare **F9** is unreliable on MacBooks (Mission Control / needs Fn).
+
+Full notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer mapping: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
 
 ## Config stubs
 

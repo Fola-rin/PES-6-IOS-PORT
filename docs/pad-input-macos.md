@@ -48,18 +48,38 @@ Preferred path is implemented: shared `CPesPadInjection` state written from `CPH
 
 Mac Qt UI has **no** stock DualShock on-screen overlay to hide. (iOS `VirtualPadView` is a later concern.)
 
-### Enable
+### Enable (foolproof)
+
+Run the **binary** (not double-clicking `Play.app` alone — that skips args/env):
 
 ```bash
-# Env (picked up at launch)
-PES_PAD_INJECT=hardcoded   # or: 1 | on | pointer | mouse | off
+cd ~/Documents/fun_projects/PES-6-IOS-PORT
+PLAY=./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play
 
-# CLI (overrides env when set)
-./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play \
-  --pes-pad-inject hardcoded
+# Rebuild applies the overlay
+bash scripts/build-play-macos.sh
 
-# Or toggle live: F9 cycles off → hardcoded → pointer → off
+# Boot PES with injection already ON
+PES_PAD_INJECT=hardcoded \
+"$PLAY" --pes-pad-inject hardcoded --disc "$HOME/Documents/PES2009EU.iso"
 ```
+
+**What you should see immediately (before / as the game boots):**
+
+1. Terminal prints: `[PES] pad-inject:hardcoded LX:…`
+2. Window title includes `pad-inject:hardcoded` (also after the game name appears)
+3. Status bar (bottom) has a dedicated `pad-inject:…` label — always visible in windowed mode
+4. The shell **does not** return until you quit Play (if it returns instantly, the window may have been closed, or you used `open` which always returns)
+
+**Toggle live (do not rely on bare F9 on MacBooks):**
+
+| Input | Action |
+|-------|--------|
+| **Ctrl+Shift+I** | Cycle off → hardcoded → pointer (works in fullscreen) |
+| Options → Cycle PES Pad Inject | Same |
+| Fn+F9 | Same (plain F9 is often Mission Control) |
+
+When you toggle, status bar unhides briefly, title updates, and terminal prints another `[PES] …` line.
 
 ### Modes
 
@@ -73,7 +93,6 @@ PES_PAD_INJECT=hardcoded   # or: 1 | on | pointer | mouse | off
 
 | Key | Action |
 |-----|--------|
-| F9 | Cycle mode |
 | F10 | CROSS |
 | F11 | CIRCLE |
 | F8 | START |
@@ -81,17 +100,15 @@ PES_PAD_INJECT=hardcoded   # or: 1 | on | pointer | mouse | off
 
 ### Debug HUD
 
-When injection is active, the status message bar shows axes/buttons/frame counter, e.g. `pad-inject:hardcoded LX:.. LY:.. f:1234`. The `f:` value advancing proves once-per-emulated-frame updates without a disc.
+- Dedicated status-bar label (always shows current mode, including `off`)
+- Left status message + window title updated on toggle / boot
+- `f:` advances once the VM is running emulated frames (proves once-per-frame apply)
 
-### In-game verify (local ISO)
+Fullscreen hides the status bar in stock Play!; **Ctrl+Shift+I** still works and forces the bar to show briefly + updates the title.
 
-```bash
-PES_PAD_INJECT=hardcoded \
-./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play \
-  --disc "$PWD/local/iso/pes-2009.iso"
-```
+### Exit criterion
 
-Exit criterion: player moves in a match, or menus respond to pulsed D-pad / CROSS (or pointer / F-keys), with no physical DualShock.
+Player moves in a match, or menus respond to pulsed D-pad / CROSS (or pointer / F-keys), with no physical DualShock.
 
 ## Controller Manager
 

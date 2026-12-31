@@ -2,10 +2,14 @@
 #include "input/PesPadInjection.h"
 
 #include <QKeyEvent>
+#include <QLabel>
+#include <QMainWindow>
 #include <QMouseEvent>
+#include <QStatusBar>
 #include <QtGlobal>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace
 {
@@ -17,10 +21,7 @@ namespace
 		return event->localPos();
 #endif
 	}
-}
 
-namespace
-{
 	bool g_stickDragging = false;
 	QPointF g_stickOrigin;
 	constexpr float kStickRadiusPx = 72.0f;
@@ -60,14 +61,37 @@ void PesPadMacBridge::ApplyCliMode(const QString& mode)
 	CPesPadInjection::GetInstance().SetModeFromString(mode.toStdString());
 }
 
+bool PesPadMacBridge::IsCycleHotkey(const QKeyEvent* event)
+{
+	if(event == nullptr)
+	{
+		return false;
+	}
+	if(event->key() == Qt::Key_F9)
+	{
+		return true;
+	}
+	// Reliable on MacBook (F9 is often Mission Control / needs Fn).
+	const auto mods = event->modifiers();
+	return event->key() == Qt::Key_I &&
+	       mods.testFlag(Qt::ControlModifier) &&
+	       mods.testFlag(Qt::ShiftModifier);
+}
+
+bool PesPadMacBridge::CycleMode()
+{
+	CPesPadInjection::GetInstance().CycleMode();
+	g_stickDragging = false;
+	return true;
+}
+
 bool PesPadMacBridge::HandleKeyPress(QKeyEvent* event)
 {
 	auto& inject = CPesPadInjection::GetInstance();
 
-	if(event->key() == Qt::Key_F9)
+	if(IsCycleHotkey(event))
 	{
-		inject.CycleMode();
-		g_stickDragging = false;
+		CycleMode();
 		return true;
 	}
 
@@ -108,6 +132,11 @@ bool PesPadMacBridge::HandleKeyPress(QKeyEvent* event)
 
 bool PesPadMacBridge::HandleKeyRelease(QKeyEvent* event)
 {
+	if(IsCycleHotkey(event))
+	{
+		return true;
+	}
+
 	auto& inject = CPesPadInjection::GetInstance();
 	if(!inject.IsActive())
 	{
@@ -136,8 +165,6 @@ bool PesPadMacBridge::HandleKeyRelease(QKeyEvent* event)
 		return true;
 	case Qt::Key_Down:
 		inject.SetButton(PS2::CControllerInfo::DPAD_DOWN, false);
-		return true;
-	case Qt::Key_F9:
 		return true;
 	default:
 		break;
@@ -228,4 +255,49 @@ bool PesPadMacBridge::HandleMouseRelease(QMouseEvent* event)
 QString PesPadMacBridge::HudText()
 {
 	return QString::fromStdString(CPesPadInjection::GetInstance().DebugHud());
+}
+
+void PesPadMacBridge::AnnounceMode(QWidget* host, QLabel* msgLabel, QLabel* padLabel)
+{
+	const QString hud = HudText();
+	std::fprintf(stderr, "[PES] %s\n", hud.toUtf8().constData());
+	std::fflush(stderr);
+
+	if(padLabel)
+	{
+		padLabel->setText(hud);
+	}
+	if(msgLabel)
+	{
+		msgLabel->setText(hud);
+	}
+	if(host)
+	{
+		// Preserve boot title (e.g. "Play! - [ SLES_… ]") and append inject status.
+		QString base = host->windowTitle();
+		const QString marker = QStringLiteral(" | pad-inject:");
+		const int cut = base.indexOf(marker);
+		if(cut >= 0)
+		{
+			base = base.left(cut);
+		}
+		if(base.isEmpty() || base == QStringLiteral("Play!"))
+		{
+			host->setWindowTitle(QString("Play! — %1").arg(hud));
+		}
+		else
+		{
+			host->setWindowTitle(QString("%1%2%3").arg(base, marker, QString::fromUtf8(CPesPadInjection::GetInstance().ModeName())));
+		}
+	}
+
+	if(auto* mainWindow = qobject_cast<QMainWindow*>(host))
+	{
+		if(auto* bar = mainWindow->statusBar())
+		{
+			// Fullscreen normally hides the bar — show it so the user can see the mode change.
+			bar->show();
+			bar->showMessage(hud, 8000);
+		}
+	}
 }

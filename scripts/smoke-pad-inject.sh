@@ -22,5 +22,6 @@ if ! nm "$PLAY" 2>/dev/null | grep 'CPesPadInjection' >/dev/null; then
 fi
 
 echo "OK: --pes-pad-inject present; CPesPadInjection linked."
-echo "In-game: PES_PAD_INJECT=hardcoded $PLAY --disc \"\$PWD/local/iso/pes-2009.iso\""
-echo "HUD: status bar shows pad-inject:… ; F9 cycles modes."
+echo "Verify:"
+echo "  PES_PAD_INJECT=hardcoded \"$PLAY\" --pes-pad-inject hardcoded --disc \"\$HOME/Documents/PES2009EU.iso\""
+echo "Expect: terminal '[PES] pad-inject:hardcoded …', title/status label; Ctrl+Shift+I toggles."

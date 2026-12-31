@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Copy PES pad-injection overlay into vendor/Play- (pinned checkout).
+# Re-checks out patched upstream files each run so patches stay deterministic.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -7,6 +8,7 @@ PLAY_SRC="$ROOT/vendor/Play-"
 OVERLAY="$ROOT/play-overlay/files"
 PIN_FILE="$ROOT/scripts/play-pin.txt"
 MARKER="$PLAY_SRC/.pes-pad-overlay-applied"
+OVERLAY_VERSION="pad-inject-ui-v2"
 
 if [[ ! -f "$PLAY_SRC/CMakeLists.txt" ]]; then
   echo "error: Play! missing. Run: bash scripts/fetch-play.sh" >&2
@@ -19,6 +21,21 @@ if [[ "$HEAD" != "$PIN" ]]; then
   echo "warning: Play! HEAD $HEAD != pin $PIN — overlay may not apply cleanly" >&2
 fi
 
+echo "Applying PES Play! overlay ($OVERLAY_VERSION) → $PLAY_SRC"
+
+# Fresh upstream baselines for files we patch (keeps re-apply idempotent).
+(
+  cd "$PLAY_SRC"
+  git checkout --quiet -- \
+    Source/CMakeLists.txt \
+    Source/ui_qt/CMakeLists.txt \
+    Source/ui_qt/mainwindow.cpp \
+    Source/ui_qt/mainwindow.h \
+    Source/ui_qt/main.cpp \
+    Source/input/PH_GenericInput.cpp \
+    2>/dev/null || true
+)
+
 copy_file() {
   local rel="$1"
   local src="$OVERLAY/$rel"
@@ -28,9 +45,6 @@ copy_file() {
   echo "  overlay: $rel"
 }
 
-echo "Applying PES Play! overlay → $PLAY_SRC"
-
-# New / replaced sources
 copy_file "Source/input/PesPadInjection.h"
 copy_file "Source/input/PesPadInjection.cpp"
 copy_file "Source/input/PH_GenericInput.cpp"
@@ -38,77 +52,110 @@ copy_file "Source/ui_qt/PesPadMacBridge.h"
 copy_file "Source/ui_qt/PesPadMacBridge.cpp"
 
 # --- CMake: core input ---
-CMAKE_CORE="$PLAY_SRC/Source/CMakeLists.txt"
-if ! grep -q "PesPadInjection.cpp" "$CMAKE_CORE"; then
-  python3 - <<'PY' "$CMAKE_CORE"
+python3 - <<'PY' "$PLAY_SRC/Source/CMakeLists.txt"
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 needle = "\tinput/PH_GenericInput.h\n"
 insert = needle + "\tinput/PesPadInjection.cpp\n\tinput/PesPadInjection.h\n"
-if needle not in text:
-    raise SystemExit("error: could not find PH_GenericInput.h in Source/CMakeLists.txt")
 if "PesPadInjection.cpp" not in text:
+    if needle not in text:
+        raise SystemExit("error: could not find PH_GenericInput.h in Source/CMakeLists.txt")
     path.write_text(text.replace(needle, insert, 1))
 print("  patched: Source/CMakeLists.txt")
 PY
-else
-  echo "  skip: Source/CMakeLists.txt already lists PesPadInjection"
-fi
 
 # --- CMake: ui_qt ---
-CMAKE_QT="$PLAY_SRC/Source/ui_qt/CMakeLists.txt"
-if ! grep -q "PesPadMacBridge.cpp" "$CMAKE_QT"; then
-  python3 - <<'PY' "$CMAKE_QT"
+python3 - <<'PY' "$PLAY_SRC/Source/ui_qt/CMakeLists.txt"
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 needle = "\tInputProviderQtMouse.h\n"
 insert = needle + "\tPesPadMacBridge.cpp\n\tPesPadMacBridge.h\n"
-if needle not in text:
-    raise SystemExit("error: could not find InputProviderQtMouse.h in ui_qt/CMakeLists.txt")
 if "PesPadMacBridge.cpp" not in text:
+    if needle not in text:
+        raise SystemExit("error: could not find InputProviderQtMouse.h in ui_qt/CMakeLists.txt")
     path.write_text(text.replace(needle, insert, 1))
 print("  patched: Source/ui_qt/CMakeLists.txt")
 PY
-else
-  echo "  skip: Source/ui_qt/CMakeLists.txt already lists PesPadMacBridge"
-fi
+
+# --- mainwindow.h: pad HUD label ---
+python3 - <<'PY' "$PLAY_SRC/Source/ui_qt/mainwindow.h"
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+if "m_padInjectLabel" not in text:
+    needle = "\tQLabel* m_fpsLabel = nullptr;\n"
+    if needle not in text:
+        raise SystemExit("error: could not find m_fpsLabel in mainwindow.h")
+    text = text.replace(needle, needle + "\tQLabel* m_padInjectLabel = nullptr;\n", 1)
+    path.write_text(text)
+    print("  patched: Source/ui_qt/mainwindow.h")
+else:
+    print("  skip: Source/ui_qt/mainwindow.h")
+PY
 
 # --- mainwindow.cpp hooks ---
 python3 - <<'PY' "$PLAY_SRC/Source/ui_qt/mainwindow.cpp"
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-changed = False
 
-include = '#include "PesPadMacBridge.h"\n'
-if include not in text:
+# Includes
+if '#include "PesPadMacBridge.h"' not in text:
     anchor = '#include "input/PH_GenericInput.h"\n'
     if anchor not in text:
-        raise SystemExit("error: missing PH_GenericInput include in mainwindow.cpp")
-    text = text.replace(anchor, anchor + include, 1)
-    changed = True
+        raise SystemExit("error: missing PH_GenericInput include")
+    text = text.replace(anchor, anchor + '#include "PesPadMacBridge.h"\n#include "input/PesPadInjection.h"\n', 1)
 
-key_press_hook = """void MainWindow::keyPressEvent(QKeyEvent* event)
+# ApplicationShortcut action (works in fullscreen; Ctrl+Shift+I reliable on Mac)
+if "pesPadCycleAction" not in text:
+    anchor = "\t//Add actions to window to make sure they can be activated with shortcuts in fullscreen mode.\n\taddAction(ui->actionPause_Resume);\n\taddAction(ui->actionToggleFullscreen);\n"
+    insert = anchor + """
+\t{
+\t\tauto* pesPadCycleAction = new QAction(tr("Cycle PES Pad Inject"), this);
+\t\tpesPadCycleAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I));
+\t\tpesPadCycleAction->setShortcutContext(Qt::ApplicationShortcut);
+\t\tconnect(pesPadCycleAction, &QAction::triggered, this, [this]() {
+\t\t\tPesPadMacBridge::CycleMode();
+\t\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\t\t});
+\t\taddAction(pesPadCycleAction);
+\t\tif(ui->menuEdit)
+\t\t{
+\t\t\tui->menuEdit->addSeparator();
+\t\t\tui->menuEdit->addAction(pesPadCycleAction);
+\t\t}
+\t}
+"""
+    if anchor not in text:
+        raise SystemExit("error: could not find fullscreen actions block")
+    text = text.replace(anchor, insert, 1)
+
+# key handlers
+old_press = """void MainWindow::keyPressEvent(QKeyEvent* event)
+{
+\tif((event->key() != Qt::Key_Escape) && m_qtKeyInputProvider)
+"""
+new_press = """void MainWindow::keyPressEvent(QKeyEvent* event)
 {
 \tif(PesPadMacBridge::HandleKeyPress(event))
 \t{
+\t\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
 \t\treturn;
 \t}
 \tif((event->key() != Qt::Key_Escape) && m_qtKeyInputProvider)
 """
 if "PesPadMacBridge::HandleKeyPress" not in text:
-    old = """void MainWindow::keyPressEvent(QKeyEvent* event)
-{
-\tif((event->key() != Qt::Key_Escape) && m_qtKeyInputProvider)
-"""
-    if old not in text:
+    if old_press not in text:
         raise SystemExit("error: could not patch keyPressEvent")
-    text = text.replace(old, key_press_hook, 1)
-    changed = True
+    text = text.replace(old_press, new_press, 1)
 
-key_release_hook = """void MainWindow::keyReleaseEvent(QKeyEvent* event)
+old_release = """void MainWindow::keyReleaseEvent(QKeyEvent* event)
+{
+\tif(event->key() == Qt::Key_Escape)
+"""
+new_release = """void MainWindow::keyReleaseEvent(QKeyEvent* event)
 {
 \tif(PesPadMacBridge::HandleKeyRelease(event))
 \t{
@@ -117,74 +164,45 @@ key_release_hook = """void MainWindow::keyReleaseEvent(QKeyEvent* event)
 \tif(event->key() == Qt::Key_Escape)
 """
 if "PesPadMacBridge::HandleKeyRelease" not in text:
-    old = """void MainWindow::keyReleaseEvent(QKeyEvent* event)
-{
-\tif(event->key() == Qt::Key_Escape)
-"""
-    if old not in text:
+    if old_release not in text:
         raise SystemExit("error: could not patch keyReleaseEvent")
-    text = text.replace(old, key_release_hook, 1)
-    changed = True
+    text = text.replace(old_release, new_release, 1)
 
-mouse_move_hook = """void MainWindow::outputWindow_mouseMoveEvent(QMouseEvent* ev)
-{
-\tif(PesPadMacBridge::HandleMouseMove(ev))
+# Status bar: dedicated pad label + startup announce
+if "m_padInjectLabel = new QLabel" not in text:
+    needle = "\tstatusBar()->addWidget(m_msgLabel, 1);\n\tstatusBar()->addWidget(m_fpsLabel);\n"
+    insert = """\tstatusBar()->addWidget(m_msgLabel, 1);
+\tm_padInjectLabel = new QLabel(PesPadMacBridge::HudText());
+\tm_padInjectLabel->setAlignment(Qt::AlignLeft);
+\tm_padInjectLabel->setMinimumWidth(280);
+\tstatusBar()->addWidget(m_padInjectLabel);
+\tstatusBar()->addWidget(m_fpsLabel);
+\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+"""
+    if needle not in text:
+        raise SystemExit("error: could not find statusBar addWidget block")
+    text = text.replace(needle, insert, 1)
+
+# updateStats: always refresh pad label (including off)
+old_stats = """\tm_fpsLabel->setText(QString(\"%1%2 f/s, %3 dc/f\").arg(frames).arg(unlockedFps ? \" (U)\" : \"\").arg(dcpf));
+"""
+# after restore from git there is no inject block yet
+if "m_padInjectLabel->setText(PesPadMacBridge::HudText())" not in text:
+    if old_stats not in text:
+        raise SystemExit("error: could not find fps label update")
+    insert = old_stats + """\tif(m_padInjectLabel)
 \t{
-\t\treturn;
+\t\tm_padInjectLabel->setText(PesPadMacBridge::HudText());
 \t}
-\tif(m_virtualMachine->HasGunListener())
-"""
-if "PesPadMacBridge::HandleMouseMove" not in text:
-    old = """void MainWindow::outputWindow_mouseMoveEvent(QMouseEvent* ev)
-{
-\tif(m_virtualMachine->HasGunListener())
-"""
-    if old not in text:
-        raise SystemExit("error: could not patch mouseMoveEvent")
-    text = text.replace(old, mouse_move_hook, 1)
-    changed = True
-
-mouse_press_hook = """void MainWindow::outputWindow_mousePressEvent(QMouseEvent* ev)
-{
-\tqreal padViewportWidth = m_outputwindow ? m_outputwindow->width() : 0;
-\tif(PesPadMacBridge::HandleMousePress(ev, padViewportWidth))
+\tif(m_msgLabel && CPesPadInjection::GetInstance().IsActive())
 \t{
-\t\treturn;
+\t\tm_msgLabel->setText(PesPadMacBridge::HudText());
 \t}
-\tm_qtMouseInputProvider->OnMousePress(ev->button());
 """
-if "PesPadMacBridge::HandleMousePress" not in text:
-    old = """void MainWindow::outputWindow_mousePressEvent(QMouseEvent* ev)
-{
-\tm_qtMouseInputProvider->OnMousePress(ev->button());
-"""
-    if old not in text:
-        raise SystemExit("error: could not patch mousePressEvent")
-    text = text.replace(old, mouse_press_hook, 1)
-    changed = True
+    text = text.replace(old_stats, insert, 1)
 
-mouse_release_hook = """void MainWindow::outputWindow_mouseReleaseEvent(QMouseEvent* ev)
-{
-\tif(PesPadMacBridge::HandleMouseRelease(ev))
-\t{
-\t\treturn;
-\t}
-\tm_qtMouseInputProvider->OnMouseRelease(ev->button());
-"""
-if "PesPadMacBridge::HandleMouseRelease" not in text:
-    old = """void MainWindow::outputWindow_mouseReleaseEvent(QMouseEvent* ev)
-{
-\tm_qtMouseInputProvider->OnMouseRelease(ev->button());
-"""
-    if old not in text:
-        raise SystemExit("error: could not patch mouseReleaseEvent")
-    text = text.replace(old, mouse_release_hook, 1)
-    changed = True
-
-if "CPesPadInjection::GetInstance().GetMode() == CPesPadInjection::Mode::Pointer" not in text:
-    if '#include "input/PesPadInjection.h"\n' not in text:
-        text = text.replace('#include "PesPadMacBridge.h"\n', '#include "PesPadMacBridge.h"\n#include "input/PesPadInjection.h"\n', 1)
-        changed = True
+# Pointer mode: skip fullscreen double-click
+if "Mode::Pointer" not in text:
     old = """void MainWindow::outputWindow_doubleClickEvent(QMouseEvent* ev)
 {
 \tif((!m_virtualMachine->HasGunListener() && !m_virtualMachine->HasTouchListener()) && (ev->button() == Qt::LeftButton))
@@ -200,25 +218,81 @@ if "CPesPadInjection::GetInstance().GetMode() == CPesPadInjection::Mode::Pointer
     if old not in text:
         raise SystemExit("error: could not patch doubleClickEvent")
     text = text.replace(old, new, 1)
-    changed = True
 
-# Status HUD in updateStats
-if "PesPadMacBridge::HudText" not in text:
-    if '#include "input/PesPadInjection.h"\n' not in text:
-        text = text.replace('#include "PesPadMacBridge.h"\n', '#include "PesPadMacBridge.h"\n#include "input/PesPadInjection.h"\n', 1)
-        changed = True
-    anchor = "\tm_fpsLabel->setText(QString(\"%1%2 f/s, %3 dc/f\").arg(frames).arg(unlockedFps ? \" (U)\" : \"\").arg(dcpf));\n"
-    if anchor not in text:
-        raise SystemExit("error: could not find fps label update")
-    insert = anchor + "\tif(m_msgLabel && CPesPadInjection::GetInstance().IsActive())\n\t{\n\t\tm_msgLabel->setText(PesPadMacBridge::HudText());\n\t}\n"
-    text = text.replace(anchor, insert, 1)
-    changed = True
+# Mouse hooks
+if "PesPadMacBridge::HandleMouseMove" not in text:
+    old = """void MainWindow::outputWindow_mouseMoveEvent(QMouseEvent* ev)
+{
+\tif(m_virtualMachine->HasGunListener())
+"""
+    new = """void MainWindow::outputWindow_mouseMoveEvent(QMouseEvent* ev)
+{
+\tif(PesPadMacBridge::HandleMouseMove(ev))
+\t{
+\t\treturn;
+\t}
+\tif(m_virtualMachine->HasGunListener())
+"""
+    if old not in text:
+        raise SystemExit("error: could not patch mouseMoveEvent")
+    text = text.replace(old, new, 1)
 
-if changed:
-    path.write_text(text)
-    print("  patched: Source/ui_qt/mainwindow.cpp")
-else:
-    print("  skip: Source/ui_qt/mainwindow.cpp already patched")
+if "PesPadMacBridge::HandleMousePress" not in text:
+    old = """void MainWindow::outputWindow_mousePressEvent(QMouseEvent* ev)
+{
+\tm_qtMouseInputProvider->OnMousePress(ev->button());
+"""
+    new = """void MainWindow::outputWindow_mousePressEvent(QMouseEvent* ev)
+{
+\tqreal padViewportWidth = m_outputwindow ? m_outputwindow->width() : 0;
+\tif(PesPadMacBridge::HandleMousePress(ev, padViewportWidth))
+\t{
+\t\treturn;
+\t}
+\tm_qtMouseInputProvider->OnMousePress(ev->button());
+"""
+    if old not in text:
+        raise SystemExit("error: could not patch mousePressEvent")
+    text = text.replace(old, new, 1)
+
+if "PesPadMacBridge::HandleMouseRelease" not in text:
+    old = """void MainWindow::outputWindow_mouseReleaseEvent(QMouseEvent* ev)
+{
+\tm_qtMouseInputProvider->OnMouseRelease(ev->button());
+"""
+    new = """void MainWindow::outputWindow_mouseReleaseEvent(QMouseEvent* ev)
+{
+\tif(PesPadMacBridge::HandleMouseRelease(ev))
+\t{
+\t\treturn;
+\t}
+\tm_qtMouseInputProvider->OnMouseRelease(ev->button());
+"""
+    if old not in text:
+        raise SystemExit("error: could not patch mouseReleaseEvent")
+    text = text.replace(old, new, 1)
+
+# After boot retitles the window, re-announce so pad status stays visible in the title.
+old_exec = """\tauto titleString = QString("Play! - [ %1 ] - %2").arg(m_virtualMachine->m_ee->m_os->GetExecutableName(), QString(PLAY_VERSION));
+\tsetWindowTitle(titleString);
+\tui->bootablesView->AsyncResetModel(true);
+"""
+new_exec = """\tauto titleString = QString("Play! - [ %1 ] - %2").arg(m_virtualMachine->m_ee->m_os->GetExecutableName(), QString(PLAY_VERSION));
+\tsetWindowTitle(titleString);
+\tPesPadMacBridge::AnnounceMode(this, m_msgLabel, m_padInjectLabel);
+\tui->bootablesView->AsyncResetModel(true);
+"""
+if new_exec not in text:
+    if old_exec not in text:
+        raise SystemExit("error: could not patch HandleOnExecutableChange title block")
+    text = text.replace(old_exec, new_exec, 1)
+
+# Need QAction include if not present
+if '#include <QAction>' not in text and 'QAction' in text:
+    text = text.replace('#include <QShortcut>\n', '#include <QShortcut>\n#include <QAction>\n', 1)
+
+path.write_text(text)
+print("  patched: Source/ui_qt/mainwindow.cpp")
 PY
 
 # --- main.cpp CLI ---
@@ -226,11 +300,9 @@ python3 - <<'PY' "$PLAY_SRC/Source/ui_qt/main.cpp"
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-changed = False
 
 if '#include "PesPadMacBridge.h"' not in text:
     text = text.replace('#include "mainwindow.h"\n', '#include "mainwindow.h"\n#include "PesPadMacBridge.h"\n', 1)
-    changed = True
 
 if 'pes-pad-inject' not in text:
     anchor = '\tQCommandLineOption disc_image_option("disc", "Boot any supported disc image", "disc_image");\n\tparser.addOption(disc_image_option);\n'
@@ -238,7 +310,6 @@ if 'pes-pad-inject' not in text:
     if anchor not in text:
         raise SystemExit("error: could not find disc option in main.cpp")
     text = text.replace(anchor, insert, 1)
-    changed = True
 
 if 'PesPadMacBridge::BootstrapFromEnvironment' not in text:
     anchor = '\tparser.process(a);\n\n\tMainWindow w;\n'
@@ -254,14 +325,10 @@ if 'PesPadMacBridge::BootstrapFromEnvironment' not in text:
     if anchor not in text:
         raise SystemExit("error: could not find parser.process in main.cpp")
     text = text.replace(anchor, insert, 1)
-    changed = True
 
-if changed:
-    path.write_text(text)
-    print("  patched: Source/ui_qt/main.cpp")
-else:
-    print("  skip: Source/ui_qt/main.cpp already patched")
+path.write_text(text)
+print("  patched: Source/ui_qt/main.cpp")
 PY
 
-echo "$PIN" > "$MARKER"
-echo "PES Play! overlay applied."
+echo "$OVERLAY_VERSION @ $PIN" > "$MARKER"
+echo "PES Play! overlay applied ($OVERLAY_VERSION)."

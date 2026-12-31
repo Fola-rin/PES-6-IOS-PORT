@@ -247,7 +247,7 @@ std::string CPesPadInjection::DebugHud() const
 	std::lock_guard<std::mutex> lock(m_mutex);
 	if(m_mode == Mode::Off)
 	{
-		return "pad-inject: off (F9)";
+		return "pad-inject: off (Ctrl+Shift+I / Fn+F9)";
 	}
 
 	auto pressed = [&](PS2::CControllerInfo::BUTTON b) -> char {
