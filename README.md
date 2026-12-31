@@ -15,10 +15,12 @@ ARMSX2 is **not** in scope unless a BIOS becomes available later.
 | `vendor/Play-` | Upstream Play! checkout (local only; fetch via script) |
 | `play-overlay/` | PES pad-injection sources applied onto Play! at build time |
 | `configs/` | Touch-control profile stubs (`pes-2009`, `pes-2009-bal`) |
-| `docs/` | Pad-input + pointer/touch design notes |
+| `docs/` | Pad-input + pointer/touch design notes (Mac + iOS) |
 | `scripts/build-play-macos.sh` | macOS Release build helper (applies overlay) |
+| `scripts/build-play-ios.sh` | iOS device Release build + signing helpers |
+| `scripts/install-play-ios.sh` | Install `Play.app` onto a connected iPhone |
 | `local/` | **Your** ISO / saves only — never committed |
-| `SETUP.md` | Mac build, local ISO placement, controller / injection notes |
+| `SETUP.md` | Mac + iOS build, sideload, JIT, local ISO placement |
 
 ## Hard rules
 
@@ -43,6 +45,17 @@ Place your own PES 2009 disc image under `local/iso/` (gitignored), then:
 ./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents/MacOS/Play \
   --disc "$PWD/local/iso/pes-2009.iso"
 ```
+
+## Quick start (iOS)
+
+```bash
+bash scripts/fetch-play.sh
+bash scripts/build-play-ios.sh
+# Prefer: open the Xcode project and Run on device (JIT).
+# Or: bash scripts/install-play-ios.sh
+```
+
+Copy your ISO into the Play! Files folder on the phone. Full signing / SideStore / JIT notes: [`SETUP.md`](SETUP.md).
 
 ## License
 
