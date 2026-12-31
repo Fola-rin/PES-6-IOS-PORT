@@ -47,10 +47,27 @@
       }
     },
     "defend": {
-      "press": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
-      "tackleOrSlide": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
-      "switchPlayer": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
-      "keeperRush": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" }
+      "press": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "CROSS",
+        "status": "TODO",
+        "notes": "Mac pointer uses provisional CROSS so Press hit zone is testable"
+      },
+      "tackleOrSlide": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "CIRCLE",
+        "status": "TODO"
+      },
+      "switchPlayer": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "TRIANGLE",
+        "status": "TODO"
+      },
+      "keeperRush": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "R2",
+        "status": "TODO"
+      }
     }
   },
   "menuMode": {

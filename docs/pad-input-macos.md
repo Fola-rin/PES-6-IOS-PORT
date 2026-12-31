@@ -86,35 +86,38 @@ When you toggle, status bar unhides briefly, title updates, and terminal prints 
 | Mode | Behavior |
 |------|----------|
 | `hardcoded` | Left stick orbits; slow `DPAD_RIGHT` / `CROSS` pulses for menu smoke |
-| `pointer` | Floating left stick on left-half press/drag; auto-sprint R1 with hysteresis; right-half click = CROSS; right-click = CIRCLE; middle = SQUARE |
+| `pointer` | Floating left stick + auto-sprint; right-half **contextual** action zones (Attack/Defend); Shoot hold/flick; Match or BaL profile |
 | `off` | Stock Play! bindings / HID only |
 
-### Pointer floating stick + sprint
+### Pointer floating stick + contextual actions
 
 See [`touch-pointer-design.md`](touch-pointer-design.md) for the full map. Short version:
 
 1. `PES_PAD_INJECT=pointer` (or cycle to `pointer` with **Ctrl+Shift+I**)
-2. Press+drag on the **left half** of the game view — stick origin appears at the press point
-3. Drag farther → higher left-stick deflection (deadzone ~0.12; full deflection ~96px)
-4. Past ~75% magnitude → **R1** auto-holds; drops below ~65% → R1 releases (hysteresis)
-5. Double-tap left half (or **F7**) → sprint **lock**; double-tap / F7 again to unlock
-6. HUD shows `stick:… R1:… sprint:off|auto|lock` plus a small stick widget in the status bar
+2. Press+drag on the **left half** — stick + auto-sprint (hysteresis / optional lock)
+3. **Right half** hit zones: Attack Pass/Through/Shoot/Cross or Defend Press/Tackle/Switch/Keeper
+4. Right-click or **F5** toggles Attack/Defend; **F6** / `--pes-pad-profile bal` selects Become a Legend (no Switch; + Call for Pass)
+5. Hold **Shoot** = Square charge; flick up/sideways on release → `chip:TODO` / `finesse:TODO`
+6. Top-right **Pause** / **Menu** (START / SELECT); middle-click = Pause
 
 ### Extra keys (while injection active)
 
 | Key | Action |
 |-----|--------|
+| F5 / Ctrl+Shift+A | Toggle Attack/Defend |
+| F6 / Ctrl+Shift+P | Toggle Match/BaL profile |
 | F7 | Toggle sprint lock (pointer mode) |
+| 1–5 | Face / contextual helpers (see touch-pointer-design) |
 | F10 | CROSS |
 | F11 | CIRCLE |
-| F8 | START |
+| F8 | START (Pause) |
 | Arrow keys | D-pad |
 
 ### Debug HUD
 
 - Dedicated status-bar label (always shows current mode, including `off`)
-- Pointer mode appends stick magnitude, R1, sprint state, and deadzone/thresholds
-- Small stick chrome widget (green = auto sprint, amber = lock)
+- Pointer mode appends `match|bal` / `attack|defend`, stick magnitude, R1, sprint, and `act:…`
+- Stick chrome + action-pad chrome widgets
 - Left status message + window title updated on toggle / boot
 - `f:` advances once the VM is running emulated frames (proves once-per-frame apply)
 

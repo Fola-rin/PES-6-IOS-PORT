@@ -109,18 +109,28 @@ PLAY=./vendor/Play-/build_cmake/build/macos-ninja/Source/ui_qt/Play.app/Contents
 PES_PAD_INJECT=hardcoded \
 "$PLAY" --pes-pad-inject hardcoded --disc "$HOME/Documents/PES2009EU.iso"
 
-# Floating stick + auto-sprint (mouse/trackpad)
+# Floating stick + contextual actions (mouse/trackpad)
 PES_PAD_INJECT=pointer \
 "$PLAY" --pes-pad-inject pointer --disc "$HOME/Documents/PES2009EU.iso"
+
+# Become a Legend profile (edge layout + Call for Pass)
+PES_PAD_INJECT=pointer PES_PAD_PROFILE=bal \
+"$PLAY" --pes-pad-inject pointer --pes-pad-profile bal --disc "$HOME/Documents/PES2009EU.iso"
 ```
 
 Use the **binary** path (shell stays busy until you quit). Expect `[PES] pad-inject:…` on stderr plus a status-bar HUD.
 
 Live toggle: **Ctrl+Shift+I** (or Options → Cycle PES Pad Inject). Bare **F9** is unreliable on MacBooks (Mission Control / needs Fn).
 
-**Pointer quick check:** left-half drag moves the player; drag out far enough and the HUD shows `sprint:auto` / `R1:1`; double-tap left half (or F7) for `sprint:lock`.
+**Pointer quick check:**
 
-Full notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer + sprint: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
+1. Left-half drag moves the player; far enough → `sprint:auto` / `R1:1`; double-tap / F7 → `sprint:lock`
+2. Right-half zones: Pass / Through / Shoot / Cross (Attack). Right-click or F5 → Defend set
+3. Hold Shoot → Square charge; flick up/side on release → HUD `chip:TODO` / `finesse:TODO`
+4. F6 or `--pes-pad-profile bal` → BaL (no Switch; Call for Pass; lower-right layout)
+5. Top-right Pause/Menu; middle-click = Pause
+
+Full notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Bindings: [`docs/touch-pointer-design.md`](docs/touch-pointer-design.md).
 
 ## Config stubs
 
@@ -129,12 +139,12 @@ Full notes: [`docs/pad-input-macos.md`](docs/pad-input-macos.md). Pointer + spri
 | `configs/pes-2009.json` | Match controls |
 | `configs/pes-2009-bal.json` | Become a Legend |
 
-Chip / finesse / call-for-pass combos are explicitly marked `TODO` until confirmed in-game with a pad.
+Chip / finesse / call-for-pass / defend combos stay `TODO` until confirmed in-game with a pad. Mac pointer uses provisional defend face buttons so hit zones are testable.
 
 ## What is out of scope here
 
 - iOS build / sideload / JIT
-- Contextual face-button chrome (Pass / Shoot / etc. — next)
+- Full settings screen / remappers (later)
 - ARMSX2
 - Downloading or committing any game media
 - App Store / analytics / distribution tooling

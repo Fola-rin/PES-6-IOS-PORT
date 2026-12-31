@@ -51,9 +51,22 @@
       }
     },
     "defend": {
-      "press": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
-      "tackleOrSlide": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
-      "keeperRush": { "button": "TODO_CONFIRM_IN_GAME", "status": "TODO" },
+      "press": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "CROSS",
+        "status": "TODO"
+      },
+      "tackleOrSlide": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "CIRCLE",
+        "status": "TODO"
+      },
+      "keeperRush": {
+        "button": "TODO_CONFIRM_IN_GAME",
+        "provisionalMac": "TRIANGLE",
+        "status": "TODO",
+        "notes": "Provisional TRIANGLE on Mac so Call for Pass can keep likely R2 without collision"
+      },
       "switchPlayer": {
         "enabled": false,
         "notes": "BaL controls one player only — no Switch Player"

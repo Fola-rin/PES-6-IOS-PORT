@@ -21,9 +21,22 @@ if ! nm "$PLAY" 2>/dev/null | grep 'CPesPadInjection' >/dev/null; then
   exit 1
 fi
 
-echo "OK: --pes-pad-inject present; CPesPadInjection linked."
+if ! grep -q 'pes-pad-profile' <<<"$help_out"; then
+  echo "error: --pes-pad-profile missing from --help (overlay not applied?)" >&2
+  exit 1
+fi
+
+# Avoid `nm | grep -q` under pipefail: early grep exit SIGPIPEs nm.
+if ! nm "$PLAY" 2>/dev/null | grep 'EnsureActionVizLabel' >/dev/null; then
+  echo "error: EnsureActionVizLabel symbol not found (contextual actions missing?)" >&2
+  exit 1
+fi
+
+echo "OK: --pes-pad-inject / --pes-pad-profile present; injection + action viz linked."
 echo "Verify hardcoded:"
 echo "  PES_PAD_INJECT=hardcoded \"$PLAY\" --pes-pad-inject hardcoded --disc \"\$HOME/Documents/PES2009EU.iso\""
-echo "Verify floating stick + sprint:"
+echo "Verify stick + contextual actions:"
 echo "  PES_PAD_INJECT=pointer \"$PLAY\" --pes-pad-inject pointer --disc \"\$HOME/Documents/PES2009EU.iso\""
-echo "Expect: '[PES] pad-inject:…' on stderr; HUD stick/R1/sprint; Ctrl+Shift+I cycles modes."
+echo "Verify BaL profile:"
+echo "  PES_PAD_INJECT=pointer PES_PAD_PROFILE=bal \"$PLAY\" --pes-pad-inject pointer --pes-pad-profile bal --disc \"\$HOME/Documents/PES2009EU.iso\""
+echo "Expect: '[PES] pad-inject:… | match|bal / attack|defend … act:…'; F5 context, F6 profile."
